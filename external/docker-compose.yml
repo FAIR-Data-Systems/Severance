@@ -1,6 +1,6 @@
 services:
   external:
-    image: fairdatasystems/sevexternal:2026-11-08@sha256:cb8b447eb7eded887d44ddb097454233b0276f130048e0b88720f96dadf6b9d2
+    image: fairdatasystems/sevexternal:2026-11-26@sha256:da30eba560f236c341fe4ec7f29515c6b3638c54c870a3549323a505c53ba6d0
     restart: always
     security_opt:
       - "no-new-privileges:true"

@@ -1,10 +1,14 @@
 source 'https://rubygems.org'
 
-gem 'sinatra', '~> 4.2'
+# >= 4.2.2 pulls the fixed rack-protection 4.2.2 (GHSA-pf75-2v58-7mxg and
+# related); the ~> 4.2 ceiling is unchanged.
+gem 'sinatra', '~> 4.2', '>= 4.2.2'
 
 gem 'rackup', '~> 2.3'
 
-gem 'puma', '~> 7.2'
+# >= 7.2.3 clears the puma HIGH advisories (GHSA-4v6q-hvv7-49h9 et al.) within
+# the existing ~> 7.2 line.
+gem 'puma', '~> 7.2', '>= 7.2.3'
 
 gem "dotenv", "~> 3.2"
 
