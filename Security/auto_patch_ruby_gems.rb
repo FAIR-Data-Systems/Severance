@@ -86,8 +86,21 @@ def run(cmd, chdir:)
   [out, $CHILD_STATUS.success?]
 end
 
-def git_revert(build_dir, *paths)
-  system('git', '-C', build_dir, 'checkout', '--', *paths, out: File::NULL, err: File::NULL)
+# Take an in-memory snapshot of the given build_dir files and return a lambda that restores them.
+# Used so a gem whose patch attempt has to be undone restores ONLY its own changes, back to the
+# state at the start of *its* loop iteration -- NOT to git HEAD. Reverting to HEAD (what this used
+# to do) clobbered fixes already accepted for earlier gems in the same run: processing several
+# flagged gems in one pass, a later gem whose `bundle update` is a no-op (e.g. rack-protection,
+# which sinatra pins so it can't move on its own) would `git checkout -- Gemfile.lock` and silently
+# wipe an earlier gem's verified bump (e.g. puma). The whole run then built from an unchanged
+# lockfile, reported CHANGED anyway, and left nothing to commit.
+def snapshot_restorer(build_dir, *names)
+  saved = names.to_h { |n| [n, File.read(File.join(build_dir, n))] }
+  lambda do |*to_restore|
+    (to_restore.empty? ? names : to_restore).each do |n|
+      File.write(File.join(build_dir, n), saved.fetch(n))
+    end
+  end
 end
 
 scan = JSON.parse(File.read(scan_path))
@@ -105,6 +118,9 @@ end
 any_change = false
 
 findings.each do |pkg_name, vulns|
+  # Snapshot now, before this gem touches anything, so any revert below undoes only this gem's
+  # changes and preserves fixes already accepted for earlier gems this run (see snapshot_restorer).
+  restore = snapshot_restorer(build_dir, 'Gemfile', 'Gemfile.lock', 'Dockerfile')
   cve_ids = vulns.map { |v| v['VulnerabilityID'] }.join(', ')
   # Trivy repeats the same FixedVersion string for every CVE against a given installed version of a
   # package in practice; take the first, they're consistent within one scan.
@@ -116,14 +132,14 @@ findings.each do |pkg_name, vulns|
     out, ok = run("bundle update #{pkg_name.shellescape}", chdir: build_dir)
     unless ok
       puts "SKIPPED #{pkg_name} (#{cve_ids}): `bundle update` failed -- #{out.lines.last&.strip}"
-      git_revert(build_dir, 'Gemfile.lock')
+      restore.call('Gemfile.lock')
       next
     end
 
     after = resolved_version(lockfile_path, pkg_name)
     if !satisfies_any?(after, alternatives)
       # === Strategy 1b: the existing constraint can't reach a fix -- try widening it to the fix itself ===
-      git_revert(build_dir, 'Gemfile.lock')
+      restore.call('Gemfile.lock')
 
       gemfile_lines = File.readlines(gemfile_path)
       line_index = gemfile_lines.index { |l| l =~ /^gem\s+["']#{Regexp.escape(pkg_name)}["']/ }
@@ -154,7 +170,7 @@ findings.each do |pkg_name, vulns|
           puts "SKIPPED #{pkg_name} (#{cve_ids}): even widening the constraint to '#{target}' didn't " \
                "produce a verifiably fixed version (#{reason}) -- needs manual investigation, not just a " \
                'wider constraint'
-          git_revert(build_dir, 'Gemfile', 'Gemfile.lock')
+          restore.call('Gemfile', 'Gemfile.lock')
         end
       end
     elsif after == before
@@ -164,7 +180,7 @@ findings.each do |pkg_name, vulns|
       # a pointless rebuild/retest/commit cycle upstream.
       puts "CLEAN #{pkg_name} #{after} already satisfies a fixed version (#{cve_ids}) -- nothing to do " \
            '(Trivy may still flag an unrelated stale on-disk copy; see annotate_gem_shadowing.rb)'
-      git_revert(build_dir, 'Gemfile.lock') # bundle update may have touched unrelated transitive pins
+      restore.call('Gemfile.lock') # bundle update may have touched unrelated transitive pins
     else
       puts "PATCHED #{pkg_name} #{before} -> #{after} (#{cve_ids}) [existing constraint, declared dependency]"
       any_change = true
@@ -175,14 +191,14 @@ findings.each do |pkg_name, vulns|
     out, ok = run("bundle add #{pkg_name.shellescape} --version #{target.shellescape}", chdir: build_dir)
     unless ok
       puts "SKIPPED #{pkg_name} (#{cve_ids}): `bundle add` failed -- #{out.lines.last&.strip}"
-      git_revert(build_dir, 'Gemfile', 'Gemfile.lock')
+      restore.call('Gemfile', 'Gemfile.lock')
       next
     end
 
     resolved = resolved_version(lockfile_path, pkg_name)
     unless resolved && satisfies_any?(resolved, alternatives)
       puts "SKIPPED #{pkg_name} (#{cve_ids}): resolved #{resolved.inspect} doesn't satisfy a fixed version"
-      git_revert(build_dir, 'Gemfile', 'Gemfile.lock')
+      restore.call('Gemfile', 'Gemfile.lock')
       next
     end
 

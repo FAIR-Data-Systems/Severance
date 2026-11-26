@@ -176,25 +176,38 @@ patch_image() {
         title_prefix=""
         echo "${autopatch_log}" | grep -q "WIDENED CONSTRAINT" && title_prefix="[REVIEW: major version bump] "
         title="${title_prefix}Auto-patch Ruby gem CVEs in ${name} (${timestamp})"
-        # `git checkout -b` inside build_dir changes the REPO's checked-out branch, not just this
-        # subshell's -- subshells isolate cwd/variables, never git's on-disk HEAD. build_dir is a
-        # subdirectory of this very repo, shared across every patch_image() call in this run -- left
-        # unrestored, a later image would build from this new branch instead of the one the run started
-        # on, and the run would leave the caller's own checkout switched to it. Capture and restore
-        # immediately after committing.
-        original_branch=$(cd "${build_dir}" && git rev-parse --abbrev-ref HEAD)
-        (cd "${build_dir}" && git checkout -q -b "${branch}" \
-          && git add Gemfile Gemfile.lock Dockerfile \
-          && git commit -q -m "Auto-patch Ruby gem CVEs in ${name} ($(date +%Y-%m-%d))
+        # `git checkout -b` inside build_dir changes the REPO's checked-out branch, not just a
+        # subshell's -- build_dir is a subdirectory of this very repo, shared across every
+        # patch_image() call in this run. Left unrestored, a later image would build from this new
+        # branch, and the run would leave the caller's checkout switched to it -- which then makes the
+        # bare `git push` of the compose bumps near the end of this script fail (the branch has no
+        # upstream) and abort the whole run. So the restore MUST happen whether or not the commit
+        # succeeds: it is a separate, unconditional step, NOT `&&`-chained after the commit (the old
+        # chain skipped the restore whenever the commit was a no-op). And we only queue a PR when a
+        # commit actually landed -- an empty auto-patch branch gets deleted rather than PR'd.
+        local committed=0
+        original_branch=$(git -C "${build_dir}" rev-parse --abbrev-ref HEAD)
+        git -C "${build_dir}" checkout -q -b "${branch}" >&2
+        git -C "${build_dir}" add Gemfile Gemfile.lock Dockerfile >&2
+        if git -C "${build_dir}" commit -q -m "Auto-patch Ruby gem CVEs in ${name} ($(date +%Y-%m-%d))
 
 $(echo "${autopatch_log}" | grep '^PATCHED')
 
 Verified: image builds, ${test_cmd:+tests (\`${test_cmd}\`) pass,} boots correctly, re-scanned.
 Opened automatically by security-patch.sh -- see Security/auto_patch_ruby_gems.rb.
 
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>" \
-          && git checkout -q "${original_branch}") >&2
-        echo "${build_dir}|${branch}|${title}" >> "${AUTOPATCH_QUEUE}"
+Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>" >&2; then
+          committed=1
+        else
+          echo "WARN: auto-patch for ${name} left nothing to commit -- not queuing a PR for empty branch ${branch}" >&2
+        fi
+        # Unconditional restore -- see the comment above.
+        git -C "${build_dir}" checkout -q "${original_branch}" >&2
+        if [ "${committed}" -eq 1 ]; then
+          echo "${build_dir}|${branch}|${title}" >> "${AUTOPATCH_QUEUE}"
+        else
+          git -C "${build_dir}" branch -q -D "${branch}" >&2 || true
+        fi
       else
         echo "auto-patch FAILED verification (build:${rebuild_ok} tests:${tests_ok} boot:${boot_ok}) -- reverting, keeping the pre-autopatch scan" >&2
         (cd "${build_dir}" && git checkout -q -- Gemfile Gemfile.lock Dockerfile) || true
