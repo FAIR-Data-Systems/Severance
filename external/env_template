@@ -7,8 +7,10 @@ RESULTS_DIR=/data/results  # DO NOT CHANGE THIS unless you really know what you'
 AUTH_TOKEN=
 # REQUIRED. Internal's bearer token for its calls to External (must differ from AUTH_TOKEN; set identically in internal/.env). Generate: openssl rand -hex 32
 INNIE_TOKEN=
-# CHANGE 192.168.1.100 to the actual IP of the internal server in this next section
-# others are docker internal IPs or localhost.  These can be removed in production if you want to be more restrictive, but they are needed for testing and development.
-ALLOWED_INTERNAL_IPS=172.31.0.1,127.0.0.1,::1,192.168.1.100   # ← CHANGE 192.168.1.100 to the actual IP of the internal server (each entry may also be a CIDR range, e.g. 192.168.1.0/24)
+# The address Internal calls from -- and NOTHING else (a stolen INNIE_TOKEN is refused from any other
+# address). CHANGE 192.168.1.100 to Internal's real IP. Internal on this same server? Pin its address on a
+# shared Docker network and put that here, e.g. 172.30.0.10: see docs/ONE_SERVER.md. Do NOT add Docker
+# gateway addresses (172.x.0.1) or 127.0.0.1 in production.
+ALLOWED_INTERNAL_IPS=192.168.1.100
 # the path to the JSON representing the currently available Internal queries 
 METADATA_DIR=/queries-metadata  # Don't change this unless you know what you're doing

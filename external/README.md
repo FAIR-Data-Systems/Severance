@@ -22,6 +22,9 @@ any `PATCH` row for `sevexternal`, and ask us about it.
 ## What you need before you start
 
 1. `docker compose` installed on your server.
+   **Is Internal (or a facade, or your triplestore) on this same server?** Read
+   [Running everything on one server](../docs/ONE_SERVER.md) alongside this guide: External then needs
+   no published port at all.
 2. **Two different secrets, each at least 32 characters long.** Run `openssl rand -hex 32` twice and
    keep both outputs. One becomes `AUTH_TOKEN` (for your callers), the other `INNIE_TOKEN` (for
    Internal only). **External refuses to start without both of them!** It also refuses a short one, an
@@ -46,7 +49,7 @@ any `PATCH` row for `sevexternal`, and ask us about it.
     RESULTS_DIR=/data/results  # DO NOT CHANGE THIS unless you really know what you're doing
     AUTH_TOKEN=<output of: openssl rand -hex 32>
     INNIE_TOKEN=<a different output of: openssl rand -hex 32>
-    ALLOWED_INTERNAL_IPS=172.31.0.1,127.0.0.1,::1,192.168.1.100   # CHANGE 192.168.1.100 to the IP of Internal 
+    ALLOWED_INTERNAL_IPS=192.168.1.100   # CHANGE to Internal's own address, and nothing else
     METADATA_DIR=/queries-metadata  # Don't change this unless you know what you're doing
 
 - **`ENCRYPTION_KEY_HEX`** -- generate your own with `openssl rand -hex 32`. **DO NOT leave the
@@ -76,6 +79,13 @@ any `PATCH` row for `sevexternal`, and ask us about it.
   is recreated (pin it, or use the narrowest subnet that only Internal can be on), and if a proxy or NAT
   sits in front of External and flattens every source to one address, this check can't tell callers apart
   (see the "failed-login throttle" note below for the same root cause).
+
+  **Leave out Docker gateway addresses** such as `172.17.0.1` or `172.31.0.1` (an older version of
+  `env_template` had `172.31.0.1` in it). Traffic that arrives through a published port can come from the
+  gateway, and in some Docker setups that includes requests from outside the server -- so a gateway
+  entry can let in more than Internal. **Running Internal on the same server as External?** Then put
+  both on a shared Docker network and pin Internal's address there -- see
+  [Running everything on one server](../docs/ONE_SERVER.md).
 - **Everything marked "DO NOT CHANGE"** -- leave it alone unless you have read the code and know exactly
   what you're doing.
 

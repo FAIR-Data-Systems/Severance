@@ -45,10 +45,10 @@ deploy or update.
     RESULT_FORMAT=csv  # must be the same as the External component!
     QUERY_DIR=/queries  # DO NOT CHANGE THIS unless you really know what you're doing
     INNIE_TOKEN=<the exact INNIE_TOKEN value from External's .env>
-    EXTERNAL_URL=http://111.111.111.111:3000   # The URL to the External API.  
-    TRIPLESTORE_URL=http://localhost:8890/sparql-auth  # Virtuoso's Digest-authenticated SPARQL endpoint
-    TRIPLESTORE_USER = <your Virtuoso read-only username>
-    TRIPLESTORE_PASS = <your Virtuoso read-only password>
+    EXTERNAL_URL=http://111.111.111.111:3000   # The URL to the External API -- NEVER localhost
+    TRIPLESTORE_URL=http://222.222.222.222:8890/sparql-auth  # Virtuoso's Digest-authenticated SPARQL endpoint -- NEVER localhost
+    TRIPLESTORE_USER=<your Virtuoso read-only username>
+    TRIPLESTORE_PASS=<your Virtuoso read-only password>
     POLL_INTERVAL=10  # seconds
     SEED_DEMO_QUERIES=false  # true ONLY for testing -- see "Managing your queries" below
     UID=1000   #  at terminal:   id -u
@@ -68,7 +68,8 @@ deploy or update.
   `/run/secrets/`). A value in `.env` ends up in the container's environment, where anyone who can
   run `docker inspect` can read it.
 - **`RESULT_FORMAT`** -- must also match External's setting, exactly.
-- **`EXTERNAL_URL`** -- the real, reachable address of your External instance.
+- **`EXTERNAL_URL`** -- the real, reachable address of your External instance. **NEVER `localhost`:**
+  inside a container, `localhost` is the container itself. The same goes for `TRIPLESTORE_URL`.
 - **`TRIPLESTORE_URL`/`TRIPLESTORE_USER`/`TRIPLESTORE_PASS`** -- read the warning below before you set
   these.
 - **`UID`/`GID`** -- run `id -u` and `id -g` at your terminal and put the real numbers here. Do not
@@ -81,7 +82,14 @@ at all.** Internal will only use the safer, authenticated `/sparql-auth` endpoin
 `TRIPLESTORE_USER`/`TRIPLESTORE_PASS`. If you leave those blank, Internal falls back to an
 **unauthenticated** request -- only acceptable if your triplestore genuinely doesn't require auth for
 reads. **When credentials are set, they must be a real Digest-authenticated account** -- Virtuoso
-rejects Basic auth outright on its authenticated endpoints.
+rejects Basic auth outright on its authenticated endpoints. To create a read-only account with Virtuoso's
+`isql` (no Conductor needed), see "The read-only account" in
+[Running everything on one server](../docs/ONE_SERVER.md#step-3-the-triplestore-virtuoso); the three
+commands there apply wherever Virtuoso runs.
+
+**If you get EMPTY answers for values that DO have data, Internal probably cannot reach the
+triplestore** -- its log says `Failed to reach triplestore`. Internal answers a failed job with an empty
+result, which the caller cannot tell apart from "no match". Check `TRIPLESTORE_URL` first.
 
 Once you've edited it, save it as `.env` in your folder. `UID`/`GID` are what let *you* modify the
 `./queries` folder later, not just the container.
@@ -110,10 +118,14 @@ real IP address or domain name on your LAN or the internet -- this is standard o
 unrelated to `network_mode: host`. Just set `EXTERNAL_URL`/`TRIPLESTORE_URL` to the real address of
 those servers.
 
-**The one case that needs something extra -- testing with Internal and External on the *same*
-machine:** inside a container, `localhost` means the container itself, not your host machine. If
-you're running everything on one box for testing, point `EXTERNAL_URL`/`TRIPLESTORE_URL` at
-`host.docker.internal` instead of `localhost` -- the `extra_hosts` entry below makes that work.
+**Internal and External (or Virtuoso) on the *same* machine:** inside a container, `localhost` means
+the container itself, not your host machine.
+- **For production on one server**, connect the containers with shared Docker networks, so that
+  External and Virtuoso need no published port at all: follow
+  [Running everything on one server](../docs/ONE_SERVER.md). This is the recommended way.
+- **For a quick test only**, you can point `EXTERNAL_URL`/`TRIPLESTORE_URL` at `host.docker.internal`
+  instead of `localhost` -- the `extra_hosts` entry below makes that work. It needs External and
+  Virtuoso to have ports published on the host.
 
 **Do not type the block below by hand** -- copy the real `docker-compose.yml` from the `internal/`
 folder of the repo. This is here so you know what to expect:

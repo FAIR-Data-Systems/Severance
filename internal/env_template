@@ -3,10 +3,13 @@ RESULT_FORMAT=csv  # must be the same as the External component!
 QUERY_DIR=/queries  # DO NOT CHANGE THIS unless you really know what you're doing
 # REQUIRED. Must equal INNIE_TOKEN in external/.env (>= 32 chars). Generate: openssl rand -hex 32
 INNIE_TOKEN=
-EXTERNAL_URL=http://localhost:3000   # The URL to the External API. 
-TRIPLESTORE_URL=http://localhost:8890/sparql-auth  # Virtuoso's Digest-authenticated SPARQL endpoint -- make sure you create the readonly user
-TRIPLESTORE_USER = <your Virtuoso read-only username>
-TRIPLESTORE_PASS = <your Virtuoso read-only password>
+# NEVER localhost in the next two: inside a container, localhost is the container itself. Use the real
+# address of the other server, or, on one server, the container name on a shared Docker network
+# (e.g. http://severance-external:3000 and http://triplestore:8890/sparql-auth -- see docs/ONE_SERVER.md).
+EXTERNAL_URL=http://192.168.1.50:3000   # The URL to the External API
+TRIPLESTORE_URL=http://192.168.1.60:8890/sparql-auth  # Virtuoso's Digest-authenticated SPARQL endpoint -- make sure you create the readonly user
+TRIPLESTORE_USER=<your Virtuoso read-only username>
+TRIPLESTORE_PASS=<your Virtuoso read-only password>
 POLL_INTERVAL=10  # seconds
 # true = copy the example queries into an EMPTY ./queries on first start (testing only!
 # every query in ./queries can be run by anyone with External's AUTH_TOKEN)

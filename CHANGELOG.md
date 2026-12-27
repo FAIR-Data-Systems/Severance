@@ -6,6 +6,25 @@ All notable changes to this project are documented here. Format loosely follows 
 
 ### Documentation
 
+- **New guide: [Running everything on one server](docs/ONE_SERVER.md)** -- External, Internal, a facade and
+  Virtuoso on one machine, connected by two Docker networks: `severance` (facade, External, Internal) and
+  an internal `severance-triplestore` (Internal and Virtuoso only). Only the facade can be reached from
+  outside (on `127.0.0.1`, behind a reverse proxy); External and Virtuoso publish no port; Internal has a
+  pinned address, which is all `ALLOWED_INTERNAL_IPS` lists. It includes the `isql` commands for a
+  read-only Virtuoso account, start-up checks, lockdown checks and a troubleshooting table. Tested end
+  to end on 2026-12-27 (details in the guide); in production for SIMPATHIC.
+  Mark Wilkinson set the goal (only the facade public, External reachable from the server alone),
+  deployed and debugged the layout on the SIMPATHIC server, and asked for it to be documented.
+- **`localhost` warnings.** Inside a container `localhost` is the container itself, so
+  `EXTERNAL_URL`/`TRIPLESTORE_URL` set to `localhost` never work -- and a triplestore Internal cannot
+  reach gives callers EMPTY answers, not errors. `internal/env_template` no longer defaults to
+  `localhost`, and both install guides say so. (`TRIPLESTORE_USER`/`TRIPLESTORE_PASS` in the template
+  are now written without spaces around `=`.)
+- **`ALLOWED_INTERNAL_IPS` example.** `external/env_template` suggested
+  `172.31.0.1,127.0.0.1,::1,192.168.1.100`; `172.31.0.1` is a Docker gateway address, through which
+  traffic from a published port -- in some setups from outside the server -- can arrive. The template
+  and External's guide now ask for Internal's own address only.
+
 - A penetration test of 2.0.0 (deployed per the install docs, with a read-only Virtuoso user and real
   CARE-SM synthetic data) found **no way to crash either service or read data beyond the pre-approved
   query** -- SPARQL injection via bindings, type-confusion, reaching Internal-only routes past the IP

@@ -20,6 +20,9 @@ startup). Maintaining/releasing this project? See [`RELEASING.md`](RELEASING.md)
 
 * [Installing External](./external/README.md)
 * [Installing Internal](./internal/README.md)
+* **Everything on one server?** (External, Internal, a facade and Virtuoso on the same machine) Read
+  [Running everything on one server](./docs/ONE_SERVER.md) as well: it shows how to connect them with
+  Docker networks so that only the facade can be reached from outside.
 
 **Already running Severance 1.1.0?** Read [Upgrading from 1.1.0](./external/README.md#upgrading-from-110)
 before you touch anything! Both components must be upgraded together.
