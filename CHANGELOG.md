@@ -15,6 +15,9 @@ All notable changes to this project are documented here. Format loosely follows 
   to end on 2026-12-27 (details in the guide); in production for SIMPATHIC.
   Mark Wilkinson set the goal (only the facade public, External reachable from the server alone),
   deployed and debugged the layout on the SIMPATHIC server, and asked for it to be documented.
+- **External on another server, Virtuoso on Internal's** (the usual Severed setup with a Rare2FAIR
+  Internal or Sextans Fix Virtuoso): `internal/README.md` now shows Internal's compose change -- join
+  `severance-triplestore` and KEEP `default`, or Internal loses its route to External (tested).
 - **`localhost` warnings.** Inside a container `localhost` is the container itself, so
   `EXTERNAL_URL`/`TRIPLESTORE_URL` set to `localhost` never work -- and a triplestore Internal cannot
   reach gives callers EMPTY answers, not errors. `internal/env_template` no longer defaults to

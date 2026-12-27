@@ -11,6 +11,10 @@ still the strongest setup. But many projects run everything on one server: Exter
 facade (such as `shallot-facade`) and the Virtuoso that holds the data. This guide shows how to do that
 safely, with Docker networks. It adds no container and no image to scan.
 
+**External on another server, Virtuoso on Internal's?** Then you only need the
+`severance-triplestore` part: see "Virtuoso in a container on THIS server" in
+[Installing Internal](../internal/README.md).
+
 **The result:** only the facade can be reached from outside, through your reverse proxy. External has
 no port at all. Virtuoso has no port at all. Internal can reach both, and nothing else can reach
 Virtuoso.

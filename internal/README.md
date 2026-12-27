@@ -118,6 +118,28 @@ real IP address or domain name on your LAN or the internet -- this is standard o
 unrelated to `network_mode: host`. Just set `EXTERNAL_URL`/`TRIPLESTORE_URL` to the real address of
 those servers.
 
+**Virtuoso in a container on THIS server (e.g. from Rare2FAIR Internal or Sextans Fix)?** Don't publish
+its port for Internal. Put Virtuoso and Internal on a private Docker network instead (see "Letting
+Severance Internal query this Virtuoso" in those install guides), and set
+`TRIPLESTORE_URL=http://triplestore:8890/sparql-auth`. Internal's part, at the end of its service in
+`docker-compose.yml`:
+
+```diff
+     user: "${UID:-1000}:${GID:-1000}"
++    networks:
++      default: {}
++      severance-triplestore: {}
++
++networks:
++  severance-triplestore:
++    external: true
+```
+
+**Keep `default` in that list!** `severance-triplestore` is an internal network with no route out; once
+a service lists its networks, it is on those only, so without `default` Internal could no longer reach
+External. (Tested: with both, a container reached the internet; with only the internal network it
+could not connect.)
+
 **Internal and External (or Virtuoso) on the *same* machine:** inside a container, `localhost` means
 the container itself, not your host machine.
 - **For production on one server**, connect the containers with shared Docker networks, so that
